@@ -307,8 +307,8 @@ public final class Authentication {
         request.httpBody = bodyData
         httpHeaders.forEach { request.addValue($0.value, forHTTPHeaderField: $0.key) }
         
-        let (data, _) = try await AppleAPI.shared.session.data(for: request)
-        
+        let (data, httpResponse) = try await AppleAPI.shared.session.data(for: request)
+
         guard let responseDictionary = try? PropertyListSerialization.propertyList(
             from: data,
             format: nil
@@ -316,7 +316,9 @@ public final class Authentication {
               let dictionary = responseDictionary["Response"] as? [String: Any],
               let status = dictionary["Status"] as? [String: Any]
         else {
-            throw URLError(.badServerResponse)
+            let code = (httpResponse as? HTTPURLResponse)?.statusCode ?? -1
+            let snippet = String(data: data.prefix(400), encoding: .utf8) ?? "\(data.count) bytes non-utf8"
+            throw AppleAPIError.customError(code: -1011, message: "GSA HTTP \(code): \(snippet)")
         }
         
         let errorCode = status["ec"] as? Int ?? 0
